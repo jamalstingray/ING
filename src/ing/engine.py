@@ -263,9 +263,8 @@ def verify_snapshot(snapshot: Any) -> dict:
     return snapshot
 
 
-def _operational(t: dict) -> dict:
-    # Titles are display-only metadata and need not trigger invalidation.
-    return {k:v for k,v in t.items() if k != "title"}
+def _operational(item: dict) -> dict:
+    return {k:v for k,v in item.items() if k not in ("title", "note")}
 
 
 def plan(snapshot: Any, desired: Any, root: str | Path) -> dict:
@@ -292,7 +291,7 @@ def plan(snapshot: Any, desired: Any, root: str | Path) -> dict:
             redo.append("task_definition_changed")
         changes: list[dict] = []
         for r in t["requirements"]:
-            if req[r] != old_req.get(r):
+            if r not in old_req or _operational(req[r]) != _operational(old_req[r]):
                 redo.append(f"requirement_changed:{r}")
                 changes.append({"id":r,"before":old_req.get(r,{}).get("text"),
                                 "after":req[r]["text"]})
@@ -301,7 +300,7 @@ def plan(snapshot: Any, desired: Any, root: str | Path) -> dict:
             prev = old["sources"].get(s)
             if cur["status"] != "available":
                 review.append(f"source_unavailable:{s}:{cur['reason']}")
-            elif prev is None or src[s] != old_src.get(s):
+            elif prev is None or _operational(src[s]) != _operational(old_src[s]):
                 redo.append(f"source_definition_changed:{s}")
             elif prev["status"] != "available":
                 review.append(f"baseline_source_unverified:{s}")
@@ -345,6 +344,12 @@ def plan(snapshot: Any, desired: Any, root: str | Path) -> dict:
     body = {"format":"ing-plan/1","project":m["project"],"title":m["title"],
             "baseline_sha256":old["snapshot_sha256"],"desired_sha256":digest(m),
             "counts":count,"removed_tasks":removed,"sources":current_src,"tasks":result_rows}
+    # Store shared notes once, even when many tasks reference the same input.
+    notes = [{"kind":kind, "id":item["id"], "text":item["note"]}
+             for kind in ("requirement", "source", "task")
+             for item in m[kind + "s"] if "note" in item]
+    if notes:
+        body["notes"] = notes
     return {**body,"plan_sha256":digest(body)}
 
 def check_plan(saved: Any, snapshot: Any, desired: Any, root: str | Path) -> dict:
