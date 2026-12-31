@@ -20,6 +20,9 @@ class SchemaTests(unittest.TestCase):
             self.skipTest("optional jsonschema test dependency unavailable")
         old=json.loads((FIXTURE/"original.ing").read_text())
         new=json.loads((FIXTURE/"changed.ing").read_text())
+        for group in ("requirements", "sources", "tasks"):
+            old[group][0]["note"] = "Original note"
+            new[group][0]["note"] = "Updated note"
         m=validate(old); s=capture(m,FIXTURE); p=plan(s,new,FIXTURE)
         for kind,instance in [("manifest",m),("snapshot",s),("plan",p)]:
             with self.subTest(kind=kind):

@@ -16,14 +16,15 @@
   "$defs": {
     "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,79}$"},
     "relativePath": {"type": "string", "minLength": 1, "maxLength": 512},
+    "note": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "\\S", "not": {"pattern": "\\u0000"}},
     "refs": {"type": "array", "maxItems": 5000, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
     "requirement": {
       "type": "object", "additionalProperties": false, "required": ["id","text"],
-      "properties": {"id": {"$ref": "#/$defs/id"}, "text": {"type":"string","minLength":1,"maxLength":8192}}
+      "properties": {"id": {"$ref": "#/$defs/id"}, "text": {"type":"string","minLength":1,"maxLength":8192}, "note": {"$ref": "#/$defs/note"}}
     },
     "source": {
       "type": "object", "additionalProperties": false, "required": ["id","path"],
-      "properties": {"id": {"$ref": "#/$defs/id"}, "path": {"$ref": "#/$defs/relativePath"}}
+      "properties": {"id": {"$ref": "#/$defs/id"}, "path": {"$ref": "#/$defs/relativePath"}, "note": {"$ref": "#/$defs/note"}}
     },
     "task": {
       "type": "object", "additionalProperties": false,
@@ -31,6 +32,7 @@
       "properties": {
         "id": {"$ref":"#/$defs/id"},
         "title": {"type":"string","minLength":1,"maxLength":256},
+        "note": {"$ref":"#/$defs/note"},
         "requirements": {"$ref":"#/$defs/refs"},
         "sources": {"$ref":"#/$defs/refs"},
         "depends_on": {"$ref":"#/$defs/refs"},

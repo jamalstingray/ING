@@ -36,6 +36,31 @@ This is not RFC 8785/JCS. Manifest normalization sorts object arrays by IDs and
 reference arrays lexically. Check array order is preserved. Display titles
 default to IDs and are not operational task dependencies.
 
+## Notes
+
+Each requirement, source and task can include a plain text `note`. For example,
+a source can record who maintains its data.
+
+```json
+{"id":"orders","path":"orders.csv","note":"Ask the billing team about refunds."}
+```
+
+Use 1 to 4096 characters with at least one non-whitespace character and no
+NUL. The HTML report shows each note once, labeled by kind and ID. Notes are
+visible in snapshots and reports, so keep private information out of them.
+When notes are present the plan includes a `notes` array of `{kind, id, text}`
+entries from the desired manifest, grouped by requirement, source and task,
+then sorted by ID within each group.
+
+Adding, editing or removing a note changes the document checksums and calls
+for a fresh report. It never requires redoing a task on its own. Changing
+requirement text or a source path still affects the tasks that use it.
+
+Older validators reject unknown fields, including `note` in manifests and
+embedded snapshot manifests. Omit notes for older tools and capture a fresh
+baseline with that version if needed. Existing manifests and snapshots
+without notes remain valid.
+
 ## Explicit checks
 
 - `nonempty`: file contains at least one byte.

@@ -87,6 +87,11 @@ def html_report(plan: dict) -> str:
                     f'<p>Prerequisites: {e(deps)}</p><ul>{reasons}</ul>{changes}</div></article>')
     counts = plan["counts"]
     removed = ", ".join(plan["removed_tasks"]) or "None"
+    notes = "".join(
+        f'<li><strong>{e(n["kind"].capitalize())} {e(n["id"])}</strong> · {e(n["text"])}</li>'
+        for n in plan.get("notes", []))
+    if notes:
+        notes = f'<h2>Manifest notes</h2><ul>{notes}</ul>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -112,7 +117,7 @@ ul{{padding-left:22px;margin:0;color:var(--muted);overflow-wrap:anywhere}}li{{ma
 <div class="summary"><section class="reuse"><span>REUSE</span><strong>{counts['reuse']}</strong><span>Unchanged evidence</span></section>
 <section class="redo"><span>REDO</span><strong>{counts['redo']}</strong><span>Change detected</span></section><section class="review"><span>REVIEW</span><strong>{counts['review']}</strong><span>Unresolved evidence</span></section></div>
 <h2>Dependency map</h2>{graph_svg(plan["tasks"])}<h2>Tasks in dependency order</h2>{''.join(rows)}
-<h2>Removed tasks</h2><p>{e(removed)}. No files were deleted.</p>
+{notes}<h2>Removed tasks</h2><p>{e(removed)}. No files were deleted.</p>
 <p class="muted">A checksum detects changes to a trusted baseline or record; it is not an authentication or correctness guarantee. Undeclared dependencies cannot be checked.</p>
 <footer class="detail">Desired manifest: {e(plan['desired_sha256'])}<br>Baseline: {e(plan['baseline_sha256'])}<br>Plan: {e(plan['plan_sha256'])}</footer>
 </main></body></html>"""

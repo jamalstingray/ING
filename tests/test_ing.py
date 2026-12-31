@@ -34,6 +34,14 @@ def manifest():
 
 
 class ModelTests(unittest.TestCase):
+    def test_invalid_notes(self):
+        for group in ("requirements", "sources", "tasks"):
+            for value in (None, 42, "  ", "x" * 4097, "a\0b"):
+                m = manifest()
+                m[group][0]["note"] = value
+                with self.subTest(group=group, value=type(value)), self.assertRaises(IngError):
+                    validate(m)
+
     def test_suggests_only_close_ids_of_the_right_kind(self):
         for field, typo, match in [
             ("requirements", "activ_only", "active_only"),
@@ -190,6 +198,35 @@ class EvidenceTests(unittest.TestCase):
     def test_all_reuse(self):
         s=capture(self.manifest,self.root)
         self.assertEqual(plan(s,self.manifest,self.root)["counts"],{"reuse":4,"redo":0,"review":0})
+
+    def test_notes_are_display_only_and_escaped(self):
+        baseline = capture(self.manifest, self.root)
+        annotated = copy.deepcopy(self.manifest)
+        annotated["requirements"][0]["note"] = "Review <draft> & approve"
+        annotated["sources"][0]["note"] = "Export from billing"
+        annotated["tasks"][0]["note"] = "Ask <script> about totals"
+        added = plan(baseline, annotated, self.root)
+        self.assertEqual(added["counts"]["reuse"], 4)
+        self.assertFalse(any(t["requirement_changes"] for t in added["tasks"]))
+        html = html_report(added)
+        self.assertEqual(html.count("Review &lt;draft&gt; &amp; approve"), 1)
+        self.assertIn("Export from billing", html)
+        self.assertIn("Ask &lt;script&gt; about totals", html)
+        self.assertNotIn("<script>", html)
+        snapshot = capture(annotated, self.root)
+        self.assertEqual(verify_snapshot(snapshot)["manifest"], validate(annotated))
+        removed = plan(snapshot, self.manifest, self.root)
+        self.assertEqual(removed["counts"]["reuse"], 4)
+        self.assertNotIn("notes", removed)
+        for group in ("requirements", "sources", "tasks"):
+            annotated[group][0]["note"] = "Revised"
+        edited = plan(snapshot, annotated, self.root)
+        self.assertEqual(edited["counts"]["reuse"], 4)
+        self.assertNotIn("billing", html_report(edited))
+        self.assertEqual(check_plan(edited, snapshot, annotated, self.root)["status"],
+                         "matches_current_evidence")
+        annotated["requirements"][0]["text"] = "Check all rows"
+        self.assertEqual(plan(snapshot, annotated, self.root)["counts"]["redo"], 4)
 
     def test_requirement_change_transitive(self):
         s=capture(self.manifest,self.root)

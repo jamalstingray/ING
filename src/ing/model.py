@@ -234,6 +234,12 @@ def order(tasks: list[dict]) -> list[str]:
     return result
 
 
+def _note(item: dict, kind: str) -> dict:
+    if "note" not in item:
+        return {}
+    return {"note": string(item["note"], f"{kind}.note")}
+
+
 def validate(document: Any) -> dict:
     _scalars(document)
     obj(document, {"format", "project", "requirements", "sources", "tasks"}, {"title"}, "manifest")
@@ -243,19 +249,23 @@ def validate(document: Any) -> dict:
     title = string(document.get("title", project), "title", 256)
     requirements = []
     for v in array(document["requirements"], "requirements"):
-        obj(v, {"id", "text"}, set(), "requirement")
-        requirements.append({"id": ident(v["id"], "requirement.id"), "text": string(v["text"], "requirement.text", 8192)})
+        obj(v, {"id", "text"}, {"note"}, "requirement")
+        requirements.append({"id": ident(v["id"], "requirement.id"),
+                             "text": string(v["text"], "requirement.text", 8192),
+                             **_note(v, "requirement")})
     sources = []
     for v in array(document["sources"], "sources"):
-        obj(v, {"id", "path"}, set(), "source")
-        sources.append({"id": ident(v["id"], "source.id"), "path": path(v["path"], "source.path")})
+        obj(v, {"id", "path"}, {"note"}, "source")
+        sources.append({"id": ident(v["id"], "source.id"), "path": path(v["path"], "source.path"),
+                        **_note(v, "source")})
     tasks = []
     edges = 0
     for v in array(document["tasks"], "tasks"):
-        obj(v, {"id","requirements","sources","depends_on","artifact","checks"}, {"title"}, "task")
+        obj(v, {"id","requirements","sources","depends_on","artifact","checks"}, {"title","note"}, "task")
         k = ident(v["id"], "task.id")
         item = {
             "id": k, "title": string(v.get("title", k), "task.title", 256),
+            **_note(v, "task"),
             "requirements": refs(v["requirements"], f"{k}.requirements"),
             "sources": refs(v["sources"], f"{k}.sources"),
             "depends_on": refs(v["depends_on"], f"{k}.depends_on"),
