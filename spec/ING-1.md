@@ -82,6 +82,12 @@ tie-breaking. It outputs `ing-plan/1` and a plan checksum.
 - **review:** missing/unsupported source, untrusted/incomplete baseline evidence,
   inaccessible artifact, or unresolved prerequisite. Review takes precedence.
 - **removed_tasks:** task IDs present only in the baseline. No artifact is deleted.
+- **requirement_changes:** each task also lists the requirements whose text
+  changed since the baseline, as `{id, before, after}`. `before` is `null`
+  for a requirement that was not in the baseline. The field is additive and
+  the format stays `ing-plan/1`, but it is part of the plan body, so a plan
+  saved by an older version will not match a recomputed one: `check-plan`
+  reports it as different and asks for a fresh plan.
 
 Result ordering is deterministic for identical manifest and file bytes. The
 planner does not run anything. Under complete declared dependencies, the

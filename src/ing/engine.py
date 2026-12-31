@@ -290,9 +290,12 @@ def plan(snapshot: Any, desired: Any, root: str | Path) -> dict:
             redo.append("new_task")
         elif _operational(p) != _operational(t):
             redo.append("task_definition_changed")
+        changes: list[dict] = []
         for r in t["requirements"]:
             if req[r] != old_req.get(r):
                 redo.append(f"requirement_changed:{r}")
+                changes.append({"id":r,"before":old_req.get(r,{}).get("text"),
+                                "after":req[r]["text"]})
         for s in t["sources"]:
             cur = current_src[s]
             prev = old["sources"].get(s)
@@ -334,7 +337,8 @@ def plan(snapshot: Any, desired: Any, root: str | Path) -> dict:
         status = "review" if review else "redo" if redo else "reuse"
         reasons = list(dict.fromkeys(review + redo)) or ["unchanged_dependencies_and_verified_artifact"]
         rows[k] = {"id":k,"title":t["title"],"artifact":t["artifact"],"depends_on":t["depends_on"],
-                   "status":status,"reasons":reasons,"current_evidence":evidence}
+                   "status":status,"reasons":reasons,"requirement_changes":changes,
+                   "current_evidence":evidence}
     result_rows = list(rows.values())
     count = {status:sum(r["status"] == status for r in result_rows) for status in ("reuse","redo","review")}
     removed = sorted(set(old_tasks) - set(tasks))

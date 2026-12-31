@@ -317,6 +317,19 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("<svg",html)
         self.assertIn("Dependency map",html)
 
+    def test_html_shows_requirement_change_side_by_side(self):
+        s=capture(self.manifest,self.root)
+        m=copy.deepcopy(self.manifest);m["requirements"][1]["text"]="Sum active <b>orders</b> only"
+        p=plan(s,m,self.root)
+        total=[x for x in p["tasks"] if x["id"]=="total"][0]
+        self.assertEqual(total["requirement_changes"],
+                         [{"id":"r2","before":"Sum all orders","after":"Sum active <b>orders</b> only"}])
+        html=html_report(p)
+        self.assertIn("BEFORE",html);self.assertIn("AFTER",html)
+        self.assertIn("<del>all orders</del>",html)
+        self.assertIn("<ins>active &lt;b&gt;orders&lt;/b&gt; only</ins>",html)
+        self.assertNotIn("<b>orders</b>",html)
+
     def test_text_report_explicit_not_execution(self):
         s=capture(self.manifest,self.root)
         self.assertIn("No task has been run",text_report(plan(s,self.manifest,self.root)))

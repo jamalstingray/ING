@@ -1,6 +1,7 @@
 """Escaped, standalone reports. No remote resources, scripts, or execution."""
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from html import escape
 
 
@@ -51,6 +52,21 @@ def graph_svg(tasks: list[dict]) -> str:
     return "".join(parts)
 
 
+def _marked(before: str, after: str, side: str) -> str:
+    """One side of a requirement change, changed words wrapped and escaped."""
+    old_words, new_words = before.split(), after.split()
+    words = old_words if side == "before" else new_words
+    tag = "del" if side == "before" else "ins"
+    parts = []
+    for op, i1, i2, j1, j2 in SequenceMatcher(None, old_words, new_words).get_opcodes():
+        chunk = words[i1:i2] if side == "before" else words[j1:j2]
+        if not chunk:
+            continue
+        text = escape(" ".join(chunk), quote=True)
+        parts.append(text if op == "equal" else f"<{tag}>{text}</{tag}>")
+    return " ".join(parts)
+
+
 def html_report(plan: dict) -> str:
     def e(x: object) -> str:
         return escape(str(x), quote=True)
@@ -61,9 +77,14 @@ def html_report(plan: dict) -> str:
             raise ValueError("Unknown status")
         deps = ", ".join(t["depends_on"]) or "None"
         reasons = "".join(f"<li>{e(r.replace('_', ' '))}</li>" for r in t["reasons"])
+        changes = "".join(
+            f'<div class="req-change"><p class="muted">Requirement {e(c["id"])} changed</p>'
+            f'<div class="req-cols"><div><span class="overline">BEFORE</span><p>{_marked(c["before"] or "", c["after"], "before") or "—"}</p></div>'
+            f'<div><span class="overline">AFTER</span><p>{_marked(c["before"] or "", c["after"], "after")}</p></div></div></div>'
+            for c in t.get("requirement_changes", []))
         rows.append(f'<article class="{status}"><div class="badge">{status.upper()}</div>'
                     f'<div><h3>{e(t["title"])}</h3><p class="muted">{e(t["id"])} · {e(t["artifact"])}</p>'
-                    f'<p>Prerequisites: {e(deps)}</p><ul>{reasons}</ul></div></article>')
+                    f'<p>Prerequisites: {e(deps)}</p><ul>{reasons}</ul>{changes}</div></article>')
     counts = plan["counts"]
     removed = ", ".join(plan["removed_tasks"]) or "None"
     return f"""<!doctype html>
@@ -82,6 +103,7 @@ h1{{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:32px 0 12px;overflow-
 .summary strong,.badge{{color:var(--accent)}}article{{margin-bottom:10px;display:grid;grid-template-columns:104px 1fr;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}}
 .badge{{font-size:13px;font-weight:800;letter-spacing:.07em;border:1px solid var(--line);border-radius:8px;align-self:start;text-align:center;padding:8px}}
 ul{{padding-left:22px;margin:0;color:var(--muted);overflow-wrap:anywhere}}li{{margin:4px 0}}
+.req-change{{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}}.req-cols{{display:grid;grid-template-columns:1fr 1fr;gap:16px}}del{{color:var(--review);text-decoration:line-through}}ins{{color:var(--reuse);text-decoration:none;font-weight:700}}@media(max-width:590px){{.req-cols{{grid-template-columns:1fr}}}}
 .detail{{border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}}
 @media(max-width:590px){{main{{padding:20px 14px}}.summary{{gap:6px}}.summary section{{padding:11px}}.summary strong{{font-size:28px}}article{{display:block}}.badge{{display:inline-block;margin-bottom:12px}}}}
 </style></head><body><main>
