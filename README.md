@@ -188,6 +188,9 @@ scalar equality by pointer, CSV row count and exact integer column sums.
 
 ## Verification
 
+See [Contributing to ING](CONTRIBUTING.md) for setup on Windows, macOS and Linux,
+a map of the source files and instructions for adding a check.
+
 ```bash
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
